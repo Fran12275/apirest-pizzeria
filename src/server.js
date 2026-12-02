@@ -115,13 +115,12 @@ let clientes = [
     telefono: "555123456",
     email: "juan@gmail.com",
     password: "1234",
-    pedidos: [1]
   }
 ];
 
 // Contador de pedidos y líneas
-let siguientePedidoId = 2;
-let siguienteLineaId = 3;
+let siguientePedidoId = 1;
+let siguienteLineaId = 1;
 
 // Funciones auxiliares
 
@@ -199,8 +198,7 @@ app.post('/clientes', (req, res) => {
     direccion,
     telefono,
     email,
-    password,
-    pedidos: []
+    password
   };
 
   clientes.push(nuevoCliente);
@@ -298,27 +296,7 @@ app.put('/clientes/:clienteId', (req, res) => {
 // productoId representa la relación con Producto.
 // metodoPago permanece a null en esta práctica.
 
-let pedidos = [
-  {
-    id: 1,
-    clienteId: 1,
-    fecha: new Date().toISOString().slice(0, 10),
-    estadoPedido: "PENDIENTE",
-    metodoPago: null,
-    lineasPedidos: [
-      {
-        id: 1,
-        productoId: 1,
-        cantidad: 2
-      },
-      {
-        id: 2,
-        productoId: 4,
-        cantidad: 1
-      }
-    ]
-  }
-];
+let pedidos = [];
 
 // -----------------------------------------------------
 // FUNCIONES AUXILIARES
@@ -431,9 +409,6 @@ const obtenerOCrearPedidoPendiente = (cliente) => {
   };
 
   pedidos.push(nuevoPedido);
-
-  // Asociar el pedido al cliente
-  cliente.pedidos.push(nuevoPedido.id);
 
   return nuevoPedido;
 };
