@@ -115,9 +115,13 @@ let clientes = [
     telefono: "555123456",
     email: "juan@gmail.com",
     password: "1234",
-    pedidos: []
+    pedidos: [1]
   }
 ];
+
+// Contador de pedidos y líneas
+let siguientePedidoId = 2;
+let siguienteLineaId = 3;
 
 // Funciones auxiliares
 
@@ -290,44 +294,50 @@ app.put('/clientes/:clienteId', (req, res) => {
 // PEDIDOS Y LÍNEAS DE PEDIDO
 // =====================================================
 
-// Simulación de pedidos almacenados en memoria
+// Simulación de pedidos almacenados en memoria.
+// productoId representa la relación con Producto.
+// metodoPago permanece a null en esta práctica.
+
 let pedidos = [
   {
     id: 1,
     clienteId: 1,
-    estado: "PENDIENTE",
-    fechaCreacion: new Date().toISOString(),
-    fechaFinalizacion: null,
-    lineas: [
+    fecha: new Date().toISOString().slice(0, 10),
+    estadoPedido: "PENDIENTE",
+    metodoPago: null,
+    lineasPedidos: [
       {
         id: 1,
         productoId: 1,
-        cantidad: 2,
-        precioUnitario: 9.0
+        cantidad: 2
       },
       {
         id: 2,
         productoId: 4,
-        cantidad: 1,
-        precioUnitario: 2.0
+        cantidad: 1
       }
     ]
   }
 ];
 
-// Contadores de identificadores
-let siguientePedidoId = 2;
-let siguienteLineaId = 3;
+// -----------------------------------------------------
+// FUNCIONES AUXILIARES
+// -----------------------------------------------------
 
-// Buscar pedido
+// Buscar pedido por ID
 const buscarPedido = (id) => {
   return pedidos.find(p => p.id === Number(id));
 };
 
-// Buscar línea de pedido
+// Buscar producto por ID
+const buscarProducto = (id) => {
+  return productos.find(p => p.id === Number(id));
+};
+
+// Buscar línea y el pedido al que pertenece
 const buscarLinea = (lineaId) => {
   for (const pedido of pedidos) {
-    const linea = pedido.lineas.find(
+    const linea = pedido.lineasPedidos.find(
       l => l.id === Number(lineaId)
     );
 
@@ -339,30 +349,35 @@ const buscarLinea = (lineaId) => {
   return null;
 };
 
+// Calcular subtotal de una línea
+const calcularSubtotalLinea = (linea) => {
+  const producto = buscarProducto(linea.productoId);
+
+  if (!producto) {
+    return 0;
+  }
+
+  return producto.precio * linea.cantidad;
+};
+
 // Calcular total de un pedido
 const calcularTotalPedido = (pedido) => {
-  return pedido.lineas.reduce(
-    (total, linea) =>
-      total + linea.precioUnitario * linea.cantidad,
+  return pedido.lineasPedidos.reduce(
+    (total, linea) => total + calcularSubtotalLinea(linea),
     0
   );
 };
 
-// Preparar respuesta de una línea con los datos del producto
+// Preparar respuesta de una línea
 const lineaPublica = (linea) => {
-  const producto = productos.find(
-    p => p.id === linea.productoId
-  );
+  const producto = buscarProducto(linea.productoId);
 
   return {
     id: linea.id,
-    productoId: linea.productoId,
-    nombreProducto: producto ? producto.nombre : null,
-    tipoProducto: producto ? producto.tipo : null,
-    size: producto ? producto.size : null,
     cantidad: linea.cantidad,
-    precioUnitario: linea.precioUnitario,
-    subtotal: linea.precioUnitario * linea.cantidad
+    producto: producto ? { ...producto } : null,
+    precioUnitario: producto ? producto.precio : null,
+    subtotal: calcularSubtotalLinea(linea)
   };
 };
 
@@ -371,48 +386,63 @@ const pedidoPublico = (pedido) => {
   return {
     id: pedido.id,
     clienteId: pedido.clienteId,
-    estado: pedido.estado,
-    fechaCreacion: pedido.fechaCreacion,
-    fechaFinalizacion: pedido.fechaFinalizacion,
-    lineas: pedido.lineas.map(lineaPublica),
-    totalUnidades: pedido.lineas.reduce(
-      (total, linea) => total + linea.cantidad, 0
+    fecha: pedido.fecha,
+    estadoPedido: pedido.estadoPedido,
+    metodoPago: pedido.metodoPago,
+    lineasPedidos: pedido.lineasPedidos.map(lineaPublica),
+    totalUnidades: pedido.lineasPedidos.reduce(
+      (total, linea) => total + linea.cantidad,
+      0
     ),
     precioTotal: calcularTotalPedido(pedido)
   };
 };
 
-// Buscar pedido pendiente de un cliente.
-// Si no existe, crear uno nuevo.
+// -----------------------------------------------------
+// OBTENER O CREAR PEDIDO PENDIENTE
+// -----------------------------------------------------
+
 const obtenerOCrearPedidoPendiente = (cliente) => {
 
-  let pedido = pedidos.find(
+  // Buscar todos los pedidos pendientes del cliente
+  const pedidosPendientes = pedidos.filter(
     p => p.clienteId === cliente.id &&
-         p.estado === "PENDIENTE"
+         p.estadoPedido === "PENDIENTE"
   );
 
-  if (!pedido) {
-    pedido = {
-      id: siguientePedidoId++,
-      clienteId: cliente.id,
-      estado: "PENDIENTE",
-      fechaCreacion: new Date().toISOString(),
-      fechaFinalizacion: null,
-      lineas: []
-    };
-
-    pedidos.push(pedido);
-    cliente.pedidos.push(pedido.id);
+  // No puede haber más de un pedido pendiente
+  if (pedidosPendientes.length > 1) {
+    return null;
   }
 
-  return pedido;
+  // Si existe uno, reutilizarlo
+  if (pedidosPendientes.length === 1) {
+    return pedidosPendientes[0];
+  }
+
+  // Si no existe ninguno, crear un pedido nuevo
+  const nuevoPedido = {
+    id: siguientePedidoId++,
+    clienteId: cliente.id,
+    fecha: new Date().toISOString().slice(0, 10),
+    estadoPedido: "PENDIENTE",
+    metodoPago: null,
+    lineasPedidos: []
+  };
+
+  pedidos.push(nuevoPedido);
+
+  // Asociar el pedido al cliente
+  cliente.pedidos.push(nuevoPedido.id);
+
+  return nuevoPedido;
 };
 
 
-// -----------------------------------------------------
+// =====================================================
 // AÑADIR LÍNEA DE PEDIDO
 // POST /pedidos/lineas
-// -----------------------------------------------------
+// =====================================================
 
 app.post('/pedidos/lineas', (req, res) => {
 
@@ -428,9 +458,7 @@ app.post('/pedidos/lineas', (req, res) => {
   }
 
   // Comprobar producto
-  const producto = productos.find(
-    p => p.id === Number(productoId)
-  );
+  const producto = buscarProducto(productoId);
 
   if (!producto) {
     return res.status(404).json({
@@ -448,21 +476,30 @@ app.post('/pedidos/lineas', (req, res) => {
   // Obtener o crear pedido pendiente
   const pedido = obtenerOCrearPedidoPendiente(cliente);
 
-  // Comprobar si el producto ya está en el pedido
-  const lineaExistente = pedido.lineas.find(
-    l => l.productoId === producto.id
+  // Comprobar que no existan varios pedidos pendientes
+  if (!pedido) {
+    return res.status(409).json({
+      message: 'Hay más de un pedido pendiente para este cliente'
+    });
+  }
+
+  // Buscar si el producto ya tiene una línea en el pedido
+  const lineaExistente = pedido.lineasPedidos.find(
+    linea => linea.productoId === producto.id
   );
 
   if (lineaExistente) {
-    // Si existe, incrementar cantidad
+
+    // Si existe, sumar la cantidad
     lineaExistente.cantidad += cantidad;
+
   } else {
-    // Si no existe, crear nueva línea
-    pedido.lineas.push({
+
+    // Si no existe, crear una nueva línea
+    pedido.lineasPedidos.push({
       id: siguienteLineaId++,
       productoId: producto.id,
-      cantidad,
-      precioUnitario: producto.precio
+      cantidad
     });
   }
 
@@ -470,10 +507,10 @@ app.post('/pedidos/lineas', (req, res) => {
 });
 
 
-// -----------------------------------------------------
+// =====================================================
 // ACTUALIZAR LÍNEA DE PEDIDO
 // PUT /pedidos/lineas/:lineaId
-// -----------------------------------------------------
+// =====================================================
 
 app.put('/pedidos/lineas/:lineaId', (req, res) => {
 
@@ -497,7 +534,8 @@ app.put('/pedidos/lineas/:lineaId', (req, res) => {
 
   const { pedido, linea } = resultado;
 
-  if (pedido.estado !== "PENDIENTE") {
+  // Solo se pueden modificar pedidos pendientes
+  if (pedido.estadoPedido !== "PENDIENTE") {
     return res.status(400).json({
       message: 'No se puede modificar un pedido que no está pendiente'
     });
@@ -510,10 +548,10 @@ app.put('/pedidos/lineas/:lineaId', (req, res) => {
 });
 
 
-// -----------------------------------------------------
+// =====================================================
 // ELIMINAR LÍNEA DE PEDIDO
 // DELETE /pedidos/lineas/:lineaId
-// -----------------------------------------------------
+// =====================================================
 
 app.delete('/pedidos/lineas/:lineaId', (req, res) => {
 
@@ -527,13 +565,15 @@ app.delete('/pedidos/lineas/:lineaId', (req, res) => {
 
   const { pedido, linea } = resultado;
 
-  if (pedido.estado !== "PENDIENTE") {
+  // Solo se pueden modificar pedidos pendientes
+  if (pedido.estadoPedido !== "PENDIENTE") {
     return res.status(400).json({
       message: 'No se puede modificar un pedido que no está pendiente'
     });
   }
 
-  pedido.lineas = pedido.lineas.filter(
+  // Eliminar la línea del pedido
+  pedido.lineasPedidos = pedido.lineasPedidos.filter(
     l => l.id !== linea.id
   );
 
@@ -541,10 +581,10 @@ app.delete('/pedidos/lineas/:lineaId', (req, res) => {
 });
 
 
-// -----------------------------------------------------
+// =====================================================
 // OBTENER LÍNEAS DE UN PEDIDO
 // GET /pedidos/:pedidoId/lineas
-// -----------------------------------------------------
+// =====================================================
 
 app.get('/pedidos/:pedidoId/lineas', (req, res) => {
 
@@ -558,19 +598,20 @@ app.get('/pedidos/:pedidoId/lineas', (req, res) => {
 
   res.status(200).json({
     pedidoId: pedido.id,
-    lineas: pedido.lineas.map(lineaPublica),
-    totalUnidades: pedido.lineas.reduce(
-      (total, linea) => total + linea.cantidad, 0
+    lineasPedidos: pedido.lineasPedidos.map(lineaPublica),
+    totalUnidades: pedido.lineasPedidos.reduce(
+      (total, linea) => total + linea.cantidad,
+      0
     ),
     precioTotal: calcularTotalPedido(pedido)
   });
 });
 
 
-// -----------------------------------------------------
+// =====================================================
 // OBTENER PEDIDOS DE UN CLIENTE
 // GET /pedidos/cliente/:clienteId
-// -----------------------------------------------------
+// =====================================================
 
 app.get('/pedidos/cliente/:clienteId', (req, res) => {
 
@@ -587,72 +628,6 @@ app.get('/pedidos/cliente/:clienteId', (req, res) => {
     .map(pedidoPublico);
 
   res.status(200).json(pedidosCliente);
-});
-
-
-// -----------------------------------------------------
-// FINALIZAR PEDIDO
-// PUT /pedidos/finalizarPedido
-// -----------------------------------------------------
-
-app.put('/pedidos/finalizarPedido', (req, res) => {
-
-  const { pedidoId } = req.body;
-
-  const pedido = buscarPedido(pedidoId);
-
-  if (!pedido) {
-    return res.status(404).json({
-      message: 'Pedido no encontrado'
-    });
-  }
-
-  if (pedido.estado !== "PENDIENTE") {
-    return res.status(400).json({
-      message: 'El pedido no se encuentra pendiente'
-    });
-  }
-
-  if (pedido.lineas.length === 0) {
-    return res.status(400).json({
-      message: 'No se puede finalizar un pedido vacío'
-    });
-  }
-
-  pedido.estado = "FINALIZADO";
-  pedido.fechaFinalizacion = new Date().toISOString();
-
-  res.status(200).json(pedidoPublico(pedido));
-});
-
-
-// -----------------------------------------------------
-// CANCELAR PEDIDO
-// PUT /pedidos/cancelarPedido
-// -----------------------------------------------------
-
-app.put('/pedidos/cancelarPedido', (req, res) => {
-
-  const { pedidoId } = req.body;
-
-  const pedido = buscarPedido(pedidoId);
-
-  if (!pedido) {
-    return res.status(404).json({
-      message: 'Pedido no encontrado'
-    });
-  }
-
-  if (pedido.estado !== "PENDIENTE") {
-    return res.status(400).json({
-      message: 'Solo se pueden cancelar pedidos pendientes'
-    });
-  }
-
-  pedido.estado = "CANCELADO";
-  pedido.fechaFinalizacion = new Date().toISOString();
-
-  res.status(200).json(pedidoPublico(pedido));
 });
 
 
