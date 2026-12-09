@@ -345,7 +345,7 @@ app.get('/productos', (req, res) => {
 let clientes = [
   {
     id: 1,
-    dni: "12345678A",
+    dni: "12345678Z",
     nombre: "Juan Pérez",
     direccion: "Calle Falsa 123",
     telefono: "555123456",
