@@ -361,8 +361,7 @@ let siguienteLineaId = 1;
 // Funciones auxiliares
 
 const clientePublico = (cliente) => {
-  const { password, ...datos } = cliente;
-  return datos;
+  return cliente;
 };
 
 const buscarCliente = (id) => {
