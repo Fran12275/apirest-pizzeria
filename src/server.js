@@ -9,326 +9,126 @@ app.use(express.json());
 // PRODUCTOS
 // =====================================================
 
+// Catálogo adaptado a la app (REQ-060): los mismos 8 productos que MockProducts, con los mismos
+// ids, precios, stock y alérgenos, y los mismos nombres de campo que ProductoDTO (REQ-064).
+//
+// Diferencias con el servicio original:
+// - Un producto por plato y no uno por tamaño: pizzas y bebidas llevan el precio de cada tamaño
+//   en preciosPorTamanyo y el cliente elige el tamaño al pedir. Por eso en ellas precio es null.
+// - La masa (pizzas) y el tipo de pasta (pastas) no son ingredientes: son un campo que el cliente
+//   puede cambiar al pedir. Aquí va el que trae el producto de serie.
+// - Los ingredientes llevan sus alérgenos (null si no tienen) en lugar de esVegano.
+// - No hay imagen: la app la asigna por el id del producto.
+// - tipo va en mayúsculas, igual que el enum TipoProducto de la app.
+
+// Cada ingrediente se escribe una vez y se reutiliza en varios productos, como en MockProducts.
+const tomate = { id: 1, nombre: "Tomate", stock: 60, alergenos: null };
+const mozzarella = { id: 2, nombre: "Mozzarella", stock: 50, alergenos: ["Lácteos"] };
+const albahaca = { id: 3, nombre: "Albahaca", stock: 20, alergenos: null };
+const salsaBarbacoa = { id: 4, nombre: "Salsa barbacoa", stock: 25, alergenos: null };
+const carnePicada = { id: 5, nombre: "Carne picada", stock: 30, alergenos: null };
+const bacon = { id: 6, nombre: "Bacon", stock: 30, alergenos: null };
+const cebolla = { id: 7, nombre: "Cebolla", stock: 35, alergenos: null };
+const gorgonzola = { id: 8, nombre: "Gorgonzola", stock: 15, alergenos: ["Lácteos"] };
+const parmesano = { id: 9, nombre: "Parmesano", stock: 25, alergenos: ["Lácteos"] };
+const quesoCabra = { id: 10, nombre: "Queso de cabra", stock: 15, alergenos: ["Lácteos"] };
+const huevo = { id: 11, nombre: "Huevo", stock: 30, alergenos: ["Huevo"] };
+
+// Cada producto lleva todos los campos de ProductoDTO en el mismo orden; los que no usa su tipo
+// van a null, {} o [], así el JSON muestra la misma forma para los tres tipos.
 const productos = [
-  // =========================
-  // PIZZAS
-  // =========================
+  // Pizzas (ids 1-3): precio por tamaño, masa clásica de serie y sin tamaño elegido.
   {
     id: 1,
-    tipo: "pizza",
-    nombre: "Pizza Pepperoni",
-    precio: 7.5,
-    size: "PEQUENYA",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 2, nombre: "Pepperoni", stock: 0, esVegano: false },
-      { id: 3, nombre: "Salsa de tomate", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
+    nombre: "Margarita",
+    precio: null,
+    tipo: "PIZZA",
+    size: null,
+    masa: "CLASICA",
+    pasta: null,
+    preciosPorTamanyo: { PEQUENYA: 7.00, MEDIANA: 9.00, GRANDE: 10.00 },
+    ingredientes: [tomate, mozzarella, albahaca]
   },
   {
     id: 2,
-    tipo: "pizza",
-    nombre: "Pizza Pepperoni",
-    precio: 9,
-    size: "MEDIANA",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 2, nombre: "Pepperoni", stock: 0, esVegano: false },
-      { id: 3, nombre: "Salsa de tomate", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
+    nombre: "Barbacoa",
+    precio: null,
+    tipo: "PIZZA",
+    size: null,
+    masa: "CLASICA",
+    pasta: null,
+    preciosPorTamanyo: { PEQUENYA: 9.50, MEDIANA: 11.50, GRANDE: 12.50 },
+    ingredientes: [salsaBarbacoa, mozzarella, carnePicada, bacon, cebolla]
   },
   {
     id: 3,
-    tipo: "pizza",
-    nombre: "Pizza Pepperoni",
-    precio: 11,
-    size: "GRANDE",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 2, nombre: "Pepperoni", stock: 0, esVegano: false },
-      { id: 3, nombre: "Salsa de tomate", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
+    nombre: "Cuatro quesos",
+    precio: null,
+    tipo: "PIZZA",
+    size: null,
+    masa: "CLASICA",
+    pasta: null,
+    preciosPorTamanyo: { PEQUENYA: 9.00, MEDIANA: 11.00, GRANDE: 12.00 },
+    ingredientes: [tomate, mozzarella, gorgonzola, parmesano, quesoCabra]
   },
+
+  // Pastas (ids 4-5): sin tamaño, con un precio único y pasta normal de serie.
   {
     id: 4,
-    tipo: "pizza",
-    nombre: "Pizza de Champiñones",
-    precio: 7,
-    size: "PEQUENYA",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 5, nombre: "Champiñones", stock: 0, esVegano: false },
-      { id: 3, nombre: "Salsa de tomate", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
+    nombre: "Espaguetis a la carbonara",
+    precio: 9.00,
+    tipo: "PASTA",
+    size: null,
+    masa: null,
+    pasta: "NORMAL",
+    preciosPorTamanyo: {},
+    ingredientes: [bacon, huevo, parmesano]
   },
   {
     id: 5,
-    tipo: "pizza",
-    nombre: "Pizza de Champiñones",
-    precio: 8.5,
-    size: "MEDIANA",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 5, nombre: "Champiñones", stock: 0, esVegano: false },
-      { id: 3, nombre: "Salsa de tomate", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
+    nombre: "Macarrones a la boloñesa",
+    precio: 8.50,
+    tipo: "PASTA",
+    size: null,
+    masa: null,
+    pasta: "NORMAL",
+    preciosPorTamanyo: {},
+    ingredientes: [carnePicada, tomate, cebolla, parmesano]
   },
+
+  // Bebidas (ids 6-8): precio por tamaño y sin ingredientes.
   {
     id: 6,
-    tipo: "pizza",
-    nombre: "Pizza de Champiñones",
-    precio: 10.5,
-    size: "GRANDE",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 5, nombre: "Champiñones", stock: 0, esVegano: false },
-      { id: 3, nombre: "Salsa de tomate", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
+    nombre: "Agua",
+    precio: null,
+    tipo: "BEBIDA",
+    size: null,
+    masa: null,
+    pasta: null,
+    preciosPorTamanyo: { PEQUENYA: 1.20, MEDIANA: 1.60, GRANDE: 1.80 },
+    ingredientes: []
   },
   {
     id: 7,
-    tipo: "pizza",
-    nombre: "Pizza Boloñesa",
-    precio: 8.5,
-    size: "PEQUENYA",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 6, nombre: "Salsa boloñesa", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
+    nombre: "Refresco de cola",
+    precio: null,
+    tipo: "BEBIDA",
+    size: null,
+    masa: null,
+    pasta: null,
+    preciosPorTamanyo: { PEQUENYA: 1.60, MEDIANA: 2.20, GRANDE: 2.50 },
+    ingredientes: []
   },
   {
     id: 8,
-    tipo: "pizza",
-    nombre: "Pizza Boloñesa",
-    precio: 10,
-    size: "MEDIANA",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 6, nombre: "Salsa boloñesa", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
-  },
-  {
-    id: 9,
-    tipo: "pizza",
-    nombre: "Pizza Boloñesa",
-    precio: 12,
-    size: "GRANDE",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 6, nombre: "Salsa boloñesa", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
-  },
-  {
-    id: 10,
-    tipo: "pizza",
-    nombre: "Pizza Cuatro Quesos",
-    precio: 10.5,
-    size: "MEDIANA",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 8, nombre: "Queso parmesano", stock: 0, esVegano: false },
-      { id: 9, nombre: "Queso azul", stock: 0, esVegano: false },
-      { id: 10, nombre: "Queso de cabra", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
-  },
-  {
-    id: 11,
-    tipo: "pizza",
-    nombre: "Pizza Barbacoa",
-    precio: 10,
-    size: "MEDIANA",
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 11, nombre: "Pollo", stock: 0, esVegano: false },
-      { id: 12, nombre: "Salsa barbacoa", stock: 0, esVegano: false },
-      { id: 13, nombre: "Cebolla", stock: 0, esVegano: false },
-      { id: 4, nombre: "Masa de pizza", stock: 0, esVegano: false }
-    ]
-  },
-
-  // =========================
-  // BEBIDAS
-  // =========================
-  {
-    id: 12,
-    tipo: "bebida",
-    nombre: "Cola",
-    precio: 1.5,
-    size: "PEQUENYA",
-    ingredientes: []
-  },
-  {
-    id: 13,
-    tipo: "bebida",
-    nombre: "Cola",
-    precio: 2,
-    size: "MEDIANA",
-    ingredientes: []
-  },
-  {
-    id: 14,
-    tipo: "bebida",
-    nombre: "Cola",
-    precio: 2.7,
-    size: "GRANDE",
-    ingredientes: []
-  },
-  {
-    id: 15,
-    tipo: "bebida",
-    nombre: "Naranja",
-    precio: 1.5,
-    size: "PEQUENYA",
-    ingredientes: []
-  },
-  {
-    id: 16,
-    tipo: "bebida",
-    nombre: "Naranja",
-    precio: 2,
-    size: "MEDIANA",
-    ingredientes: []
-  },
-  {
-    id: 17,
-    tipo: "bebida",
-    nombre: "Naranja",
-    precio: 2.7,
-    size: "GRANDE",
-    ingredientes: []
-  },
-  {
-    id: 18,
-    tipo: "bebida",
-    nombre: "Agua",
-    precio: 1,
-    size: "PEQUENYA",
-    ingredientes: []
-  },
-  {
-    id: 19,
-    tipo: "bebida",
-    nombre: "Agua",
-    precio: 1.5,
-    size: "MEDIANA",
-    ingredientes: []
-  },
-  {
-    id: 20,
-    tipo: "bebida",
-    nombre: "Agua",
-    precio: 2.2,
-    size: "GRANDE",
-    ingredientes: []
-  },
-  {
-    id: 21,
-    tipo: "bebida",
-    nombre: "Limón",
-    precio: 1.5,
-    size: "PEQUENYA",
-    ingredientes: []
-  },
-  {
-    id: 22,
-    tipo: "bebida",
-    nombre: "Limón",
-    precio: 2,
-    size: "MEDIANA",
-    ingredientes: []
-  },
-  {
-    id: 23,
-    tipo: "bebida",
-    nombre: "Limón",
-    precio: 2.7,
-    size: "GRANDE",
-    ingredientes: []
-  },
-  {
-    id: 24,
-    tipo: "bebida",
-    nombre: "Té frío",
-    precio: 1.7,
-    size: "PEQUENYA",
-    ingredientes: []
-  },
-  {
-    id: 25,
-    tipo: "bebida",
-    nombre: "Té frío",
-    precio: 2.2,
-    size: "MEDIANA",
-    ingredientes: []
-  },
-  {
-    id: 26,
-    tipo: "bebida",
-    nombre: "Té frío",
-    precio: 2.9,
-    size: "GRANDE",
-    ingredientes: []
-  },
-
-  // =========================
-  // PASTAS
-  // =========================
-  {
-    id: 27,
-    tipo: "pasta",
-    nombre: "Pasta Boloñesa",
-    precio: 7.5,
+    nombre: "Zumo de naranja",
+    precio: null,
+    tipo: "BEBIDA",
     size: null,
-    ingredientes: [
-      { id: 6, nombre: "Salsa boloñesa", stock: 0, esVegano: false },
-      { id: 7, nombre: "Masa de pasta", stock: 0, esVegano: false }
-    ]
-  },
-  {
-    id: 28,
-    tipo: "pasta",
-    nombre: "Pasta con Queso",
-    precio: 6.5,
-    size: null,
-    ingredientes: [
-      { id: 1, nombre: "Queso mozzarella", stock: 0, esVegano: false },
-      { id: 7, nombre: "Masa de pasta", stock: 0, esVegano: false }
-    ]
-  },
-  {
-    id: 29,
-    tipo: "pasta",
-    nombre: "Pasta Carbonara",
-    precio: 8,
-    size: null,
-    ingredientes: [
-      { id: 14, nombre: "Bacon", stock: 0, esVegano: false },
-      { id: 15, nombre: "Nata", stock: 0, esVegano: false },
-      { id: 8, nombre: "Queso parmesano", stock: 0, esVegano: false },
-      { id: 7, nombre: "Masa de pasta", stock: 0, esVegano: false }
-    ]
-  },
-  {
-    id: 30,
-    tipo: "pasta",
-    nombre: "Pasta al Pesto",
-    precio: 7.8,
-    size: null,
-    ingredientes: [
-      { id: 16, nombre: "Salsa pesto", stock: 0, esVegano: false },
-      { id: 8, nombre: "Queso parmesano", stock: 0, esVegano: false },
-      { id: 7, nombre: "Masa de pasta", stock: 0, esVegano: false }
-    ]
+    masa: null,
+    pasta: null,
+    preciosPorTamanyo: { PEQUENYA: 2.00, MEDIANA: 2.70, GRANDE: 3.00 },
+    ingredientes: []
   }
 ];
 
@@ -360,8 +160,14 @@ let siguienteLineaId = 1;
 
 // Funciones auxiliares
 
+// Prepara un cliente para enviarlo en una respuesta: copia todos sus campos menos la contraseña,
+// como dice la documentación del servicio (REQ-065). Lo usan el login, el registro, el PUT y los
+// GET de clientes, así que basta con cambiarlo aquí.
+// "{ password, ...datos } = cliente" es desestructuración: saca password a una variable aparte y
+// mete el resto de campos en un objeto nuevo (datos). El cliente guardado no se modifica.
 const clientePublico = (cliente) => {
-  return cliente;
+  const { password, ...datos } = cliente;
+  return datos;
 };
 
 const buscarCliente = (id) => {
@@ -529,7 +335,6 @@ app.put('/clientes/:clienteId', (req, res) => {
 
 // Simulación de pedidos almacenados en memoria.
 // productoId representa la relación con Producto.
-// metodoPago permanece a null en esta práctica.
 
 let pedidos = [];
 
@@ -562,52 +367,58 @@ const buscarLinea = (lineaId) => {
   return null;
 };
 
-// Calcular subtotal de una línea
+// Calcular subtotal de una línea con el precio que se guardó al añadirla (REQ-062)
 const calcularSubtotalLinea = (linea) => {
-  const producto = buscarProducto(linea.productoId);
-
-  if (!producto) {
-    return 0;
-  }
-
-  return producto.precio * linea.cantidad;
+  return linea.precioUnitario * linea.cantidad;
 };
 
-// Calcular total de un pedido
+// Redondea a 2 decimales (céntimos). En JavaScript las cuentas con decimales arrastran error:
+// 3 × 1.20 da 3.5999999999999996. Se pasa a céntimos, se redondea al entero y se vuelve a euros.
+const redondear = (importe) => Math.round(importe * 100) / 100;
+
+// Calcular total de un pedido, redondeado a céntimos
 const calcularTotalPedido = (pedido) => {
-  return pedido.lineasPedidos.reduce(
+  return redondear(pedido.lineasPedidos.reduce(
     (total, linea) => total + calcularSubtotalLinea(linea),
     0
-  );
+  ));
 };
 
-// Preparar respuesta de una línea
-const lineaPublica = (linea) => {
-  const producto = buscarProducto(linea.productoId);
+// El producto del catálogo con lo que eligió el cliente en esa línea, igual que
+// ProductDetailUiState.orderedProduct en la app: con el tamaño, la masa y la pasta elegidos,
+// sin la tabla de precios y sin los ingredientes quitados.
+// "...producto" copia todos sus campos y los que vienen detrás los sustituyen; el producto del
+// catálogo no se modifica.
+const productoPedido = (producto, linea) => ({
+  ...producto,
+  size: linea.size,
+  masa: linea.masa,
+  pasta: linea.pasta,
+  preciosPorTamanyo: {},
+  ingredientes: producto.ingredientes.filter(i => !linea.ingredientesQuitados.includes(i.id))
+});
 
+// Preparar respuesta de una línea con los campos de LineaPedidoDTO, en su orden (REQ-064).
+// El subtotal no se envía: la app lo calcula (precio unitario × cantidad).
+const lineaPublica = (linea) => {
   return {
     id: linea.id,
     cantidad: linea.cantidad,
-    producto: producto ? { ...producto } : null,
-    precioUnitario: producto ? producto.precio : null,
-    subtotal: calcularSubtotalLinea(linea)
+    precioUnitario: linea.precioUnitario,
+    producto: productoPedido(buscarProducto(linea.productoId), linea)
   };
 };
 
-// Preparar respuesta completa de un pedido
+// Preparar respuesta completa de un pedido con los campos de PedidoDTO, en su orden (REQ-064).
+// Las unidades no se envían: la app las suma con las cantidades de las líneas.
 const pedidoPublico = (pedido) => {
   return {
     id: pedido.id,
-    clienteId: pedido.clienteId,
     fecha: pedido.fecha,
+    precio: calcularTotalPedido(pedido),
     estadoPedido: pedido.estadoPedido,
-    metodoPago: pedido.metodoPago,
-    lineasPedidos: pedido.lineasPedidos.map(lineaPublica),
-    totalUnidades: pedido.lineasPedidos.reduce(
-      (total, linea) => total + linea.cantidad,
-      0
-    ),
-    precioTotal: calcularTotalPedido(pedido)
+    clienteId: pedido.clienteId,
+    lineas: pedido.lineasPedidos.map(lineaPublica)
   };
 };
 
@@ -639,13 +450,115 @@ const obtenerOCrearPedidoPendiente = (cliente) => {
     clienteId: cliente.id,
     fecha: new Date().toISOString().slice(0, 10),
     estadoPedido: "PENDIENTE",
-    metodoPago: null,
     lineasPedidos: []
   };
 
   pedidos.push(nuevoPedido);
 
   return nuevoPedido;
+};
+
+// -----------------------------------------------------
+// LO QUE ELIGE EL CLIENTE AL AÑADIR (REQ-061 a REQ-063)
+// -----------------------------------------------------
+
+// Valores admitidos: los mismos que los enums Size, TipoMasa y TipoPasta de la app.
+const TAMANYOS = ["PEQUENYA", "MEDIANA", "GRANDE"];
+const MASAS = ["CLASICA", "FINA", "INTEGRAL", "SIN_GLUTEN"];
+const PASTAS = ["NORMAL", "INTEGRAL", "SIN_GLUTEN"];
+
+// Mensajes de error de cada campo: uno si falta y otro si sobra o trae un valor que no existe.
+const MENSAJES_TAMANYO = { falta: "Falta el tamaño", noValido: "El tamaño no es válido para este producto" };
+const MENSAJES_MASA = { falta: "Falta la masa", noValido: "La masa no es válida para este producto" };
+const MENSAJES_PASTA = { falta: "Falta el tipo de pasta", noValido: "El tipo de pasta no es válido para este producto" };
+const MENSAJE_INGREDIENTES = "Hay ingredientes que no son de este producto";
+
+// Pizzas y bebidas se piden con tamaño; la pasta no (como TipoProducto.tieneTamanyo en la app).
+const tieneTamanyo = (producto) => producto.tipo === "PIZZA" || producto.tipo === "BEBIDA";
+
+// Lee del cuerpo lo que eligió el cliente. Lo que no llega se guarda como null (o como lista vacía
+// en los ingredientes quitados), así una línea con "masa": null y otra sin masa se ven iguales.
+// "??" devuelve el valor de la derecha solo si el de la izquierda es null o undefined.
+const leerEleccion = (body) => ({
+  size: body.size ?? null,
+  masa: body.masa ?? null,
+  pasta: body.pasta ?? null,
+  ingredientesQuitados: body.ingredientesQuitados ?? []
+});
+
+// Comprueba un campo de opción única (tamaño, masa o tipo de pasta) contra el producto.
+// usaCampo dice si este producto lleva ese campo; valores, los que se admiten.
+// Devuelve "falta" si el producto lo necesita y no llega, "no válido" si llega en un producto
+// que no lo usa o con un valor que no existe, y null si encaja.
+const validarOpcion = (valor, usaCampo, valores, mensajes) => {
+  if (usaCampo && valor === null) {
+    return mensajes.falta;
+  }
+  if (valor !== null && (!usaCampo || !valores.includes(valor))) {
+    return mensajes.noValido;
+  }
+  return null;
+};
+
+// Comprueba que los ingredientes quitados sean una lista con ids de ingredientes de este producto.
+// Las bebidas no tienen ingredientes, así que en ellas cualquier id da error.
+const validarQuitados = (ids, producto) => {
+  if (!Array.isArray(ids)) {
+    return MENSAJE_INGREDIENTES;
+  }
+  const idsDelProducto = producto.ingredientes.map(i => i.id);
+  return ids.every(id => idsDelProducto.includes(id)) ? null : MENSAJE_INGREDIENTES;
+};
+
+// Comprueba todo lo elegido contra el producto (REQ-061) y devuelve el primer error, o null.
+// Cada "??" pasa a la siguiente comprobación solo si la anterior ha dado null (sin error).
+const validarEleccion = (producto, eleccion) =>
+  validarOpcion(eleccion.size, tieneTamanyo(producto), TAMANYOS, MENSAJES_TAMANYO)
+  ?? validarOpcion(eleccion.masa, producto.tipo === "PIZZA", MASAS, MENSAJES_MASA)
+  ?? validarOpcion(eleccion.pasta, producto.tipo === "PASTA", PASTAS, MENSAJES_PASTA)
+  ?? validarQuitados(eleccion.ingredientesQuitados, producto);
+
+// Precio de una unidad (REQ-062): el del tamaño elegido en pizzas y bebidas, o el precio único
+// en la pasta. Es la misma regla que ProductoDTO.precioPara en la app.
+const calcularPrecioUnitario = (producto, size) =>
+  tieneTamanyo(producto) ? producto.preciosPorTamanyo[size] : producto.precio;
+
+// Ordena los ids y quita los repetidos: quitar [3, 1] es lo mismo que quitar [1, 3].
+// Set guarda cada valor una sola vez; (a, b) => a - b ordena como números y no como texto.
+const ordenarIds = (ids) => [...new Set(ids)].sort((a, b) => a - b);
+
+// Dos líneas son la misma si coinciden el producto, el tamaño, la masa, la pasta y los
+// ingredientes quitados (REQ-063). Las listas de ids se comparan como texto: "1,3" === "1,3".
+const esMismaLinea = (linea, productoId, eleccion, quitados) =>
+  linea.productoId === productoId &&
+  linea.size === eleccion.size &&
+  linea.masa === eleccion.masa &&
+  linea.pasta === eleccion.pasta &&
+  linea.ingredientesQuitados.join() === quitados.join();
+
+// Añade lo pedido al pedido (REQ-063): si ya hay una línea igual, le suma la cantidad; si algo
+// cambia, crea otra. La línea guarda el precio de una unidad en el momento de pedirla.
+const anyadirLinea = (pedido, producto, cantidad, eleccion) => {
+  const quitados = ordenarIds(eleccion.ingredientesQuitados);
+  const lineaExistente = pedido.lineasPedidos.find(
+    linea => esMismaLinea(linea, producto.id, eleccion, quitados)
+  );
+
+  if (lineaExistente) {
+    lineaExistente.cantidad += cantidad;
+    return;
+  }
+
+  pedido.lineasPedidos.push({
+    id: siguienteLineaId++,
+    productoId: producto.id,
+    cantidad,
+    size: eleccion.size,
+    masa: eleccion.masa,
+    pasta: eleccion.pasta,
+    ingredientesQuitados: quitados,
+    precioUnitario: calcularPrecioUnitario(producto, eleccion.size)
+  });
 };
 
 
@@ -657,6 +570,8 @@ const obtenerOCrearPedidoPendiente = (cliente) => {
 app.post('/pedidos/lineas', (req, res) => {
 
   const { clienteId, productoId, cantidad } = req.body;
+  // Lo que eligió el cliente en el detalle: tamaño, masa o pasta e ingredientes quitados.
+  const eleccion = leerEleccion(req.body);
 
   // Comprobar cliente
   const cliente = buscarCliente(clienteId);
@@ -683,6 +598,16 @@ app.post('/pedidos/lineas', (req, res) => {
     });
   }
 
+  // Comprobar que lo elegido encaja con el producto (REQ-061). Va antes de buscar el pedido
+  // para que una petición errónea no deje creado un pedido vacío.
+  const error = validarEleccion(producto, eleccion);
+
+  if (error) {
+    return res.status(400).json({
+      message: error
+    });
+  }
+
   // Obtener o crear pedido pendiente
   const pedido = obtenerOCrearPedidoPendiente(cliente);
 
@@ -693,25 +618,8 @@ app.post('/pedidos/lineas', (req, res) => {
     });
   }
 
-  // Buscar si el producto ya tiene una línea en el pedido
-  const lineaExistente = pedido.lineasPedidos.find(
-    linea => linea.productoId === producto.id
-  );
-
-  if (lineaExistente) {
-
-    // Si existe, sumar la cantidad
-    lineaExistente.cantidad += cantidad;
-
-  } else {
-
-    // Si no existe, crear una nueva línea
-    pedido.lineasPedidos.push({
-      id: siguienteLineaId++,
-      productoId: producto.id,
-      cantidad
-    });
-  }
+  // Sumar a una línea igual o crear otra (REQ-063)
+  anyadirLinea(pedido, producto, cantidad, eleccion);
 
   res.status(201).json(pedidoPublico(pedido));
 });
@@ -806,15 +714,8 @@ app.get('/pedidos/:pedidoId/lineas', (req, res) => {
     });
   }
 
-  res.status(200).json({
-    pedidoId: pedido.id,
-    lineasPedidos: pedido.lineasPedidos.map(lineaPublica),
-    totalUnidades: pedido.lineasPedidos.reduce(
-      (total, linea) => total + linea.cantidad,
-      0
-    ),
-    precioTotal: calcularTotalPedido(pedido)
-  });
+  // Solo la lista de líneas, cada una como LineaPedidoDTO (REQ-064).
+  res.status(200).json(pedido.lineasPedidos.map(lineaPublica));
 });
 
 
