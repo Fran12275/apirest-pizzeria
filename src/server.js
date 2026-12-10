@@ -1,15 +1,23 @@
 
 const express = require('express');
+// path viene con Node: construye rutas de carpetas que valen en Windows y en Linux.
+const path = require('path');
 const app = express();
 const port = 3000;
 
 app.use(express.json());
 
+// Sirve las fotos de los productos (REQ-067): GET /imagenes/pizza_margarita.jpg devuelve el archivo
+// public/imagenes/pizza_margarita.jpg. express.static viene con Express y pone solo el tipo del
+// archivo (image/jpeg); si el archivo no existe, Express responde 404.
+// __dirname es la carpeta de este archivo (src), así la ruta vale se arranque desde donde se arranque.
+app.use('/imagenes', express.static(path.join(__dirname, '..', 'public', 'imagenes')));
+
 // =====================================================
 // PRODUCTOS
 // =====================================================
 
-// Catálogo adaptado a la app (REQ-060): los mismos 8 productos que MockProducts, con los mismos
+// Catálogo adaptado a la app (REQ-066): los mismos 8 productos que MockProducts, con los mismos
 // ids, precios, stock y alérgenos, y los mismos nombres de campo que ProductoDTO (REQ-064).
 //
 // Diferencias con el servicio original:
@@ -18,7 +26,7 @@ app.use(express.json());
 // - La masa (pizzas) y el tipo de pasta (pastas) no son ingredientes: son un campo que el cliente
 //   puede cambiar al pedir. Aquí va el que trae el producto de serie.
 // - Los ingredientes llevan sus alérgenos (null si no tienen) en lugar de esVegano.
-// - No hay imagen: la app la asigna por el id del producto.
+// - imagen es la ruta de la foto en este servicio (REQ-066 y REQ-067); la app le pone delante la URL del servidor.
 // - tipo va en mayúsculas, igual que el enum TipoProducto de la app.
 
 // Cada ingrediente se escribe una vez y se reutiliza en varios productos, como en MockProducts.
@@ -43,6 +51,7 @@ const productos = [
     nombre: "Margarita",
     precio: null,
     tipo: "PIZZA",
+    imagen: "/imagenes/pizza_margarita.jpg",
     size: null,
     masa: "CLASICA",
     pasta: null,
@@ -54,6 +63,7 @@ const productos = [
     nombre: "Barbacoa",
     precio: null,
     tipo: "PIZZA",
+    imagen: "/imagenes/pizza_barbacoa.jpg",
     size: null,
     masa: "CLASICA",
     pasta: null,
@@ -65,6 +75,7 @@ const productos = [
     nombre: "Cuatro quesos",
     precio: null,
     tipo: "PIZZA",
+    imagen: "/imagenes/pizza_cuatro_quesos.jpg",
     size: null,
     masa: "CLASICA",
     pasta: null,
@@ -78,6 +89,7 @@ const productos = [
     nombre: "Espaguetis a la carbonara",
     precio: 9.00,
     tipo: "PASTA",
+    imagen: "/imagenes/pasta_carbonara.jpg",
     size: null,
     masa: null,
     pasta: "NORMAL",
@@ -89,6 +101,7 @@ const productos = [
     nombre: "Macarrones a la boloñesa",
     precio: 8.50,
     tipo: "PASTA",
+    imagen: "/imagenes/pasta_bolonesa.jpg",
     size: null,
     masa: null,
     pasta: "NORMAL",
@@ -102,6 +115,7 @@ const productos = [
     nombre: "Agua",
     precio: null,
     tipo: "BEBIDA",
+    imagen: "/imagenes/bebida_agua.jpg",
     size: null,
     masa: null,
     pasta: null,
@@ -113,6 +127,7 @@ const productos = [
     nombre: "Refresco de cola",
     precio: null,
     tipo: "BEBIDA",
+    imagen: "/imagenes/bebida_cola.jpg",
     size: null,
     masa: null,
     pasta: null,
@@ -124,6 +139,7 @@ const productos = [
     nombre: "Zumo de naranja",
     precio: null,
     tipo: "BEBIDA",
+    imagen: "/imagenes/bebida_zumo_naranja.jpg",
     size: null,
     masa: null,
     pasta: null,
