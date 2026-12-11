@@ -2,6 +2,8 @@
 const express = require('express');
 // path viene con Node: construye rutas de carpetas que valen en Windows y en Linux.
 const path = require('path');
+// crypto viene con Node: genera los tokens de sesión aleatorios (REQ-069).
+const crypto = require('crypto');
 const app = express();
 const port = 3000;
 
@@ -177,8 +179,8 @@ let siguienteLineaId = 1;
 // Funciones auxiliares
 
 // Prepara un cliente para enviarlo en una respuesta: copia todos sus campos menos la contraseña,
-// como dice la documentación del servicio (REQ-065). Lo usan el login, el registro, el PUT y los
-// GET de clientes, así que basta con cambiarlo aquí.
+// como dice la documentación del servicio (REQ-065). Lo usan el login, el registro, el PUT y el
+// GET de un cliente, así que basta con cambiarlo aquí.
 // "{ password, ...datos } = cliente" es desestructuración: saca password a una variable aparte y
 // mete el resto de campos en un objeto nuevo (datos). El cliente guardado no se modifica.
 const clientePublico = (cliente) => {
@@ -190,13 +192,68 @@ const buscarCliente = (id) => {
   return clientes.find(c => c.id === Number(id));
 };
 
-// Obtener todos los clientes
-app.get('/clientes', (req, res) => {
-  res.status(200).json(clientes.map(clientePublico));
-});
+// -----------------------------------------------------
+// SESIONES CON TOKEN (REQ-069 a REQ-072)
+// -----------------------------------------------------
 
-// Obtener cliente por ID
-app.get('/clientes/:clienteId', (req, res) => {
+// Textos de error aprobados para las sesiones.
+const MENSAJE_SESION = 'Tu sesión no es válida. Vuelve a iniciar sesión.';
+const MENSAJE_OTRO_CLIENTE = 'No puedes acceder a los datos de otro cliente.';
+
+// Sesiones abiertas: a cada token le corresponde el id de su cliente.
+// Es un Map y no un objeto {} porque en un objeto un "token" como "constructor" encontraría algo
+// heredado y pasaría por válido; el Map solo tiene lo que se le mete.
+// Está en memoria, como clientes y pedidos: al reiniciar el servidor todos los tokens dejan de valer.
+const sesiones = new Map();
+
+// Abre una sesión para el cliente (REQ-069): crea un token aleatorio, lo guarda y devuelve lo que
+// reciben el login y el registro. randomUUID (módulo crypto de Node) da un valor distinto cada vez
+// e imposible de adivinar. Un login nuevo no cierra las sesiones anteriores del cliente.
+const crearSesion = (cliente) => {
+  const token = crypto.randomUUID();
+  sesiones.set(token, cliente.id);
+  return { cliente: clientePublico(cliente), token };
+};
+
+// Saca el token de la cabecera "Authorization: Bearer <token>"; null si no viene o viene de otra forma.
+const leerToken = (req) => {
+  const cabecera = req.get('Authorization') ?? '';
+  return cabecera.startsWith('Bearer ') ? cabecera.slice('Bearer '.length) : null;
+};
+
+// Middleware (REQ-070): se pone delante de las rutas que exigen sesión. Si el token no es de una
+// sesión abierta, responde 401 y la ruta no llega a ejecutarse; si vale, apunta en req el token y
+// el id del cliente de la sesión y llama a next() para seguir con la ruta.
+const exigirSesion = (req, res, next) => {
+  const token = leerToken(req);
+
+  if (!sesiones.has(token)) {
+    return res.status(401).json({ message: MENSAJE_SESION });
+  }
+
+  req.token = token;
+  req.clienteId = sesiones.get(token);
+  next();
+};
+
+// Responde 403 cuando la petición es sobre otro cliente (REQ-071).
+const responderOtroCliente = (res) => {
+  return res.status(403).json({ message: MENSAJE_OTRO_CLIENTE });
+};
+
+// Middleware para las rutas con :clienteId (REQ-071): solo deja pasar si es el cliente de la sesión.
+// Va después de exigirSesion, que es quien rellena req.clienteId.
+const exigirMismoCliente = (req, res, next) => {
+  if (Number(req.params.clienteId) !== req.clienteId) {
+    return responderOtroCliente(res);
+  }
+  next();
+};
+
+// GET /clientes (la lista de todos los clientes) se ha quitado: enseñaba los datos de todos (REQ-073).
+
+// Obtener cliente por ID (solo el de la sesión)
+app.get('/clientes/:clienteId', exigirSesion, exigirMismoCliente, (req, res) => {
   const cliente = buscarCliente(req.params.clienteId);
 
   if (!cliente) {
@@ -260,7 +317,8 @@ app.post('/clientes', (req, res) => {
 
   clientes.push(nuevoCliente);
 
-  res.status(201).json(clientePublico(nuevoCliente));
+  // El registro también abre sesión: devuelve el cliente y su token (REQ-069)
+  res.status(201).json(crearSesion(nuevoCliente));
 });
 
 // Login
@@ -283,11 +341,18 @@ app.post('/clientes/login', (req, res) => {
     });
   }
 
-  res.status(200).json(clientePublico(cliente));
+  // Devuelve el cliente y un token de sesión nuevo (REQ-069)
+  res.status(200).json(crearSesion(cliente));
 });
 
-// Editar cliente
-app.put('/clientes/:clienteId', (req, res) => {
+// Cerrar sesión (REQ-072): borra el token, que deja de valer. 204 = hecho, sin cuerpo en la respuesta.
+app.post('/clientes/logout', exigirSesion, (req, res) => {
+  sesiones.delete(req.token);
+  res.status(204).end();
+});
+
+// Editar cliente (solo el de la sesión)
+app.put('/clientes/:clienteId', exigirSesion, exigirMismoCliente, (req, res) => {
   const cliente = buscarCliente(req.params.clienteId);
 
   if (!cliente) {
@@ -351,6 +416,10 @@ app.put('/clientes/:clienteId', (req, res) => {
 
 // Simulación de pedidos almacenados en memoria.
 // productoId representa la relación con Producto.
+
+// Todas las rutas de /pedidos exigen sesión (REQ-070): app.use pone exigirSesion delante de
+// cualquier ruta que empiece por /pedidos, así no hay que repetirlo en cada una.
+app.use('/pedidos', exigirSesion);
 
 let pedidos = [];
 
@@ -589,6 +658,11 @@ app.post('/pedidos/lineas', (req, res) => {
   // Lo que eligió el cliente en el detalle: tamaño, masa o pasta e ingredientes quitados.
   const eleccion = leerEleccion(req.body);
 
+  // Solo se puede añadir al pedido propio (REQ-071)
+  if (Number(clienteId) !== req.clienteId) {
+    return responderOtroCliente(res);
+  }
+
   // Comprobar cliente
   const cliente = buscarCliente(clienteId);
 
@@ -668,6 +742,11 @@ app.put('/pedidos/lineas/:lineaId', (req, res) => {
 
   const { pedido, linea } = resultado;
 
+  // Solo se pueden tocar las líneas de un pedido propio (REQ-071)
+  if (pedido.clienteId !== req.clienteId) {
+    return responderOtroCliente(res);
+  }
+
   // Solo se pueden modificar pedidos pendientes
   if (pedido.estadoPedido !== "PENDIENTE") {
     return res.status(400).json({
@@ -698,6 +777,11 @@ app.delete('/pedidos/lineas/:lineaId', (req, res) => {
   }
 
   const { pedido, linea } = resultado;
+
+  // Solo se pueden tocar las líneas de un pedido propio (REQ-071)
+  if (pedido.clienteId !== req.clienteId) {
+    return responderOtroCliente(res);
+  }
 
   // Solo se pueden modificar pedidos pendientes
   if (pedido.estadoPedido !== "PENDIENTE") {
@@ -730,6 +814,11 @@ app.get('/pedidos/:pedidoId/lineas', (req, res) => {
     });
   }
 
+  // Solo se pueden ver las líneas de un pedido propio (REQ-071)
+  if (pedido.clienteId !== req.clienteId) {
+    return responderOtroCliente(res);
+  }
+
   // Solo la lista de líneas, cada una como LineaPedidoDTO (REQ-064).
   res.status(200).json(pedido.lineasPedidos.map(lineaPublica));
 });
@@ -740,7 +829,8 @@ app.get('/pedidos/:pedidoId/lineas', (req, res) => {
 // GET /pedidos/cliente/:clienteId
 // =====================================================
 
-app.get('/pedidos/cliente/:clienteId', (req, res) => {
+// Solo los pedidos del cliente de la sesión (REQ-071)
+app.get('/pedidos/cliente/:clienteId', exigirMismoCliente, (req, res) => {
 
   const cliente = buscarCliente(req.params.clienteId);
 
