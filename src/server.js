@@ -5,7 +5,9 @@ const path = require('path');
 // crypto viene con Node: genera los tokens de sesión aleatorios (REQ-069).
 const crypto = require('crypto');
 const app = express();
-const port = 3000;
+// Puerto: Render (u otro hosting) indica cuál usar en la variable de entorno PORT; en local no
+// existe y se usa el 3000 de siempre.
+const port = process.env.PORT ?? 3000;
 
 app.use(express.json());
 
